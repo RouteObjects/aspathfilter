@@ -1,0 +1,124 @@
+# aspathfilter
+
+Generate a Junos AS-path group or Cisco IOS XE AS-path access list for a set
+of **origin** ASNs. The CLI reads one ASN per line from stdin. Its Swift
+library, `ASPathFilterKit`, works directly with `AutonomousSystemNumber`
+from [swift-cidr](https://github.com/RouteObjects/swift-cidr).
+
+For an ordered BGP AS_SEQUENCE, the predicate is simple: the rightmost
+complete ASN must belong to the input set. With AS64496 selected:
+
+| Displayed sequence | Match? |
+| --- | --- |
+| `64496` | Yes |
+| `64498 64496 64496` | Yes |
+| `64496 64498` | No — transit only |
+| `164496` | No — different ASN |
+| Empty | No |
+
+An IRR AS-set supplies candidate origin numbers; it is not an unordered BGP
+AS_SET segment. This tool does not interpret AS_SETs, confederation segments,
+or arbitrary AS-path regexes. It neither verifies origin authorization nor
+ties a particular prefix to an origin.
+
+## Build and run
+
+Use Swift 6.2 or later on macOS or Linux. The library also targets iOS 18+.
+
+```sh
+swift build -c release --product aspathfilter
+printf '%s\n' AS64496 AS64497 | .build/release/aspathfilter --vendor junos --name CUSTOMERS
+```
+
+```text
+set policy-options as-path-group CUSTOMERS as-path AS64496 ".* 64496"
+set policy-options as-path-group CUSTOMERS as-path AS64497 ".* 64497"
+```
+
+```sh
+printf '%s\n' AS64496 AS64497 | .build/release/aspathfilter --vendor ios-xe --number 10
+```
+
+```text
+ip as-path access-list 10 permit _64496$
+ip as-path access-list 10 permit _64497$
+```
+
+With both executables on your path, connect `irrresolve as-set` directly.
+ASNs are independent of address family. No origin-prefix lookup is needed.
+
+```bash
+set -o pipefail
+irrresolve as-set AS-CUSTOMERS | aspathfilter --vendor junos --name CUSTOMERS
+irrresolve as-set AS-CUSTOMERS | aspathfilter --vendor ios-xe --number 10
+```
+
+Check the status of the entire pipeline before consuming its output.
+The commands are additive definitions, not replacement transactions.
+They do not clear existing entries, attach a policy or contact a router.
+Verify the destination is suitable and manage stale entries separately.
+
+### Vendor profiles
+
+- **Junos**: `--name` accepts the tool's conservative subset
+  `[A-Za-z][A-Za-z0-9-]{0,62}`. Each [group entry](https://www.juniper.net/documentation/en_US/day-one-books/topics/topic-map/configuring-routing-policies.html)
+  uses [whole-ASN matching](https://www.juniper.net/documentation/us/en/software/junos/routing-policy/topics/concept/policy-configuring-as-path-regular-expressions-to-use-as-routing-policy-match-conditions.html).
+  Zero or more preceding ASNs may appear before the final origin token.
+- **IOS XE**: `--number` accepts an unpadded decimal [AS-path ACL number from 1 to 500](https://www.cisco.com/c/en/us/td/docs/ios/iproute_bgp/command/reference/irg_book/irg_bgp2.html).
+  The [underscore boundary and end anchor](https://www.cisco.com/c/en/us/td/docs/ios/termserv/configuration/guide/xe_16/tsv-xe-book/tsv_reg_express.pdf#page=7)
+  prevent matching a decimal suffix or a transit hop. Requires **asplain**
+  regular-expression matching for four-byte ASNs. Not for `bgp asnotation dot`.
+
+### Input and failure behavior
+
+Use canonical decimal numbers with optional uppercase `AS` (e.g. `64496`
+or `AS64496`). LF, CRLF and a final unterminated line are accepted. Blank
+records, whitespace, leading zeros, signs, asdot and AS-set names are errors.
+This origin profile rejects AS0, AS_TRANS (23456), AS65535 and AS4294967295.
+Private and documentation ASNs remain usable for local testing. It does not
+consult an allocation registry.
+
+The CLI accepts at most 100,000 records and 2 MiB. The library accepts at
+most 100,000 distinct origins; this is not a device capacity guarantee.
+Duplicate ASNs collapse and output is sorted numerically. Empty, invalid
+or oversized input exits nonzero without configuration on stdout. Output
+is prepared before a single write; I/O failures propagate.
+
+## Library
+
+Declare both `ASPathFilterKit` and `CIDR` directly in the importing target.
+
+```swift
+import ASPathFilterKit
+import CIDR
+
+let filter = try OriginASFilter(origins: [ASN(64496), ASN(64497)])
+let matches = filter.matches(asSequence: [ASN(64498), ASN(64496)])  // true
+let junos = try ASPathFilterRenderer.junos(name: "CUSTOMERS").render(filter)
+let iosXE = try ASPathFilterRenderer.iosXE(number: 10).render(filter)
+```
+
+With `IRRdClient`, pass the result of `resolveASSet(_:)` directly as
+`OriginASFilter(origins: result.members)`. Neither the CLI nor the library
+depends on an IRRd client.
+
+## Verification
+
+```sh
+swift test --force-resolved-versions
+swift format lint --strict --configuration .swift-format.json --recursive Package.swift Sources Tests
+```
+
+Optional real-pipe test with the sibling checkouts and built release binaries:
+
+```sh
+python3 -B scripts/test-as-lab-pipeline.py --fixture ../swift-irrd-client/Tests/Fixtures/AS-LAB \
+  ../irrresolve/.build/release/irrresolve .build/release/aspathfilter
+```
+
+The scripted loopback peer derives its reply from AS-LAB in source LABA.
+The test checks nine expected path decisions per vendor and verifies that
+an empty membership response produces no configuration. These tests do not
+exercise a live registry or qualify a Junos or IOS XE device.
+
+Apache License 2.0; see [LICENSE](LICENSE).
