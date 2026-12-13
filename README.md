@@ -5,6 +5,8 @@ of **origin** ASNs. The CLI reads one ASN per line from stdin. Its Swift
 library, `ASPathFilterKit`, works directly with `AutonomousSystemNumber`
 from [swift-cidr](https://github.com/RouteObjects/swift-cidr).
 
+[0.1.0 release notes](Documentation/ReleaseNotes/0.1.0.md)
+
 For an ordered BGP AS_SEQUENCE, the predicate is simple: the rightmost
 complete ASN must belong to the input set. With AS64496 selected:
 
@@ -23,10 +25,12 @@ ties a particular prefix to an origin.
 
 ## Build and run
 
-Use Swift 6.2 or later on macOS or Linux. The library also targets iOS 18+.
+Use Swift 6.2 or later on macOS 15+ or Linux. The library also targets iOS 18+.
 
 ```sh
-swift build -c release --product aspathfilter
+swift build --force-resolved-versions -c release --product aspathfilter
+.build/release/aspathfilter --version  # 0.1.0
+.build/release/aspathfilter --help
 printf '%s\n' AS64496 AS64497 | .build/release/aspathfilter --vendor junos --name CUSTOMERS
 ```
 
@@ -44,7 +48,8 @@ ip as-path access-list 10 permit _64496$
 ip as-path access-list 10 permit _64497$
 ```
 
-With both executables on your path, connect `irrresolve as-set` directly.
+If you have access to `irrresolve` 0.1.0 or later, put both executables
+on your `PATH` and pipe `irrresolve as-set` directly into `aspathfilter`.
 ASNs are independent of address family. No origin-prefix lookup is needed.
 
 ```bash
@@ -86,7 +91,8 @@ is prepared before a single write; I/O failures propagate.
 
 ## Library
 
-Declare both `ASPathFilterKit` and `CIDR` directly in the importing target.
+Declare the `ASPathFilterKit` product from `aspathfilter` and the `CIDR` product
+from `swift-cidr` 0.11.x directly in your SwiftPM target.
 
 ```swift
 import ASPathFilterKit
@@ -99,7 +105,7 @@ let iosXE = try ASPathFilterRenderer.iosXE(number: 10).render(filter)
 ```
 
 With `IRRdClient`, pass the result of `resolveASSet(_:)` directly as
-`OriginASFilter(origins: result.members)`. Neither the CLI nor the library
+`try OriginASFilter(origins: result.members)`. Neither the CLI nor the library
 depends on an IRRd client.
 
 ## Verification
@@ -120,5 +126,7 @@ The scripted loopback peer derives its reply from AS-LAB in source LABA.
 The test checks nine expected path decisions per vendor and verifies that
 an empty membership response produces no configuration. These tests do not
 exercise a live registry or qualify a Junos or IOS XE device.
+
+## License
 
 Apache License 2.0; see [LICENSE](LICENSE).
