@@ -30,7 +30,7 @@ package struct ASPathFilterCommand: ParsableCommand {
             Junos requires --name; IOS XE requires --number and asplain matching.
             Outputs definitions only. No transit, AS_SET or confederation matching.
             """,
-        version: "0.1.0-dev"
+        version: "0.1.0"
     )
 
     @Option(help: "Configuration syntax: junos or ios-xe.")
