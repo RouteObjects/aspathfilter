@@ -26,6 +26,8 @@ ties a particular prefix to an origin.
 ## Build and run
 
 Use Swift 6.2 or later on macOS 15+ or Linux. The library also targets iOS 18+.
+Build the [0.1.0 source release](https://github.com/RouteObjects/aspathfilter/releases/tag/0.1.0)
+from the tag in a standalone checkout:
 
 ```sh
 swift build --force-resolved-versions -c release --product aspathfilter
@@ -48,8 +50,8 @@ ip as-path access-list 10 permit _64496$
 ip as-path access-list 10 permit _64497$
 ```
 
-If you have access to `irrresolve` 0.1.0 or later, put both executables
-on your `PATH` and pipe `irrresolve as-set` directly into `aspathfilter`.
+To use `irrresolve` 0.1.0 or later, put both executables on your `PATH`
+and pipe `irrresolve as-set` directly into `aspathfilter`.
 ASNs are independent of address family. No origin-prefix lookup is needed.
 
 ```bash
@@ -127,6 +129,30 @@ The test checks nine expected path decisions per vendor and verifies that
 an empty membership response produces no configuration. These tests do not
 exercise a live registry or qualify a Junos or IOS XE device.
 
+### Native Junos validation
+
+On 17 December 2026 an isolated **vJunos-router 26.2R1.7** imported real
+iBGP announcements from FRRouting 10.3.1. A test policy used the generated
+AS-LAB group (AS64496 and AS64497) and rejected unmatched imports.
+All **24 path decisions** agreed with the fixture: six accepts and six
+rejects for each of IPv4 and IPv6.
+
+For example, `65536 64496 64497` passed and `64496 64497 65536` failed.
+The tests included prepends, transit-only occurrences, decimal lookalikes
+and an empty path. These results concern terminal-AS matching only, not
+prefix ownership, RPKI or native IOS XE behavior.
+
+## RouteObjects ecosystem
+
+Other tools and libraries in the **Swift for Network Infrastructure** toolkit:
+
+- [swift-cidr](https://github.com/RouteObjects/swift-cidr) — Typed IP networks, prefix ranges and ASNs.
+- [swift-irrd-client](https://github.com/RouteObjects/swift-irrd-client) — The Swift library for IRRd queries.
+- [irrresolve](https://github.com/RouteObjects/irrresolve) — Recursive AS-set and route-set lookups.
+- [asroutes](https://github.com/RouteObjects/asroutes) — Direct IPv4 or IPv6 origin-route lookups.
+- [prefixlist](https://github.com/RouteObjects/prefixlist) — Exact prefix lists and length selectors.
+
 ## License
 
-Apache License 2.0; see [LICENSE](LICENSE).
+Apache License 2.0; see [LICENSE](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.txt)
+for dependency attribution and [SECURITY.md](SECURITY.md) for private reporting.
