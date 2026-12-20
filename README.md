@@ -23,9 +23,21 @@ AS_SET segment. This tool does not interpret AS_SETs, confederation segments,
 or arbitrary AS-path regexes. It neither verifies origin authorization nor
 ties a particular prefix to an origin.
 
+## Install with Homebrew
+
+The [RouteObjects tap](https://github.com/RouteObjects/homebrew-tap) provides
+prebuilt binaries for macOS 15+ and Linux on ARM64 and x86_64. No Swift
+toolchain is required.
+
+```sh
+brew install RouteObjects/tap/aspathfilter
+aspathfilter --version
+```
+
 ## Build and run
 
-Use Swift 6.2 or later on macOS 15+ or Linux. The library also targets iOS 18+.
+To build from source, use Swift 6.2 or later on macOS 15+ or Linux.
+The library also targets iOS 18+.
 Build the [0.1.0 source release](https://github.com/RouteObjects/aspathfilter/releases/tag/0.1.0)
 from the tag in a standalone checkout:
 
